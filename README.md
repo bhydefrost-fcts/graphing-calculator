@@ -1,6 +1,6 @@
 # 84-style graphing calculator
 
-A free, large-screen graphing calculator for classroom touchscreens.
+A free, large-screen graphing calculator for classroom touchscreens, laid out like the TI-84 Plus CE.
 
 **Open the calculator:** https://bhydefrost-fcts.github.io/graphing-calculator/
 
@@ -16,8 +16,10 @@ A free, large-screen graphing calculator for classroom touchscreens.
 
 ## Good to know
 
+- **Case colors:** tap a dot at the top to choose pink, light pink, yellow, black or blue.
+- **MathPrint:** fractions (**alpha → f1**), exponents and roots look like they do in a textbook. Press **▶** to move out of an exponent or fraction. Choose CLASSIC in **mode** for one-line entry.
 - Functions, lists and settings are saved only on the device you use. **2nd → mem → 7** erases them.
-- Not included: matrices, programs, parametric and polar graphing, complex numbers, hypothesis tests and confidence intervals.
+- Not included: Python, matrices, programs, parametric and polar graphing, complex numbers, hypothesis tests and confidence intervals.
 - Independent classroom simulator. Not made by or affiliated with Texas Instruments.
 
 ## For the person who looks after this page

@@ -1,7 +1,7 @@
 // Graphing calculator offline support: keep the app's files on the device so it opens without internet.
 // Change the number in VERSION whenever the app is updated.
 const PREFIX = 'graphing-calculator-';
-const VERSION = PREFIX + '20261223-1';
+const VERSION = PREFIX + '20261223-2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
