@@ -1,0 +1,29 @@
+# 84-style graphing calculator
+
+A free, large-screen graphing calculator for classroom touchscreens.
+
+**Open the calculator:** https://bhydefrost-fcts.github.io/graphing-calculator/
+
+![The calculator with two graphed functions, the keypad and the strip of pressed keys](screenshot.png)
+
+## Installing it as an app
+
+1. Open the link above in **Chrome** or **Edge** on the board.
+2. Open the browser menu (**⋮** or **⋯**) and choose **Install app**. On Android it may say **Add to Home screen → Install**.
+3. The calculator now opens from its own icon, in its own window, and works without internet.
+
+**On an iPad:** open the link in Safari, tap **Share**, then **Add to Home Screen**.
+
+## Good to know
+
+- Functions, lists and settings are saved only on the device you use. **2nd → mem → 7** erases them.
+- Not included: matrices, programs, parametric and polar graphing, complex numbers, hypothesis tests and confidence intervals.
+- Independent classroom simulator. Not made by or affiliated with Texas Instruments.
+
+## For the person who looks after this page
+
+To update the app, upload the new `index.html` and `sw.js` over the old ones with **Add file → Upload files**. Each copy updates when it is next opened with internet.
+
+---
+
+Built with help from Claude (Anthropic).
