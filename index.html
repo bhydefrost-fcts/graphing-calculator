@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#7a0547">
 <meta name="mobile-web-app-capable" content="yes">
 <title>84-style graphing calculator</title>
-<meta name="claude:search" content="An on-screen graphing calculator for interactive whiteboards, laid out like a TI-84 Plus CE handheld. Press large touch keys to calculate, graph functions, trace, build tables, enter lists and run regressions, with a big class-size screen and a strip showing the keys pressed. Fractions, exponents and roots appear as in a textbook. The case can be pink, yellow, black or blue. Also known as a graphing calculator simulator or emulator.">
+<meta name="claude:search" content="An on-screen graphing calculator for interactive whiteboards, laid out like a TI-84 Plus CE handheld. Press large touch keys to calculate, graph functions, trace, build tables, enter lists, run regressions, hypothesis tests and confidence intervals, with a big class-size screen and a strip showing the keys pressed. Fractions, exponents and roots appear as in a textbook. The case can be pink, yellow, black or blue. Also known as a graphing calculator simulator or emulator.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <style>
 :root{color-scheme:light dark;--u:5px;--ink:#fff}
@@ -75,7 +75,8 @@ const $=i=>document.getElementById(i);
 const fresh=()=>({V:{Ans:0},L:[[],[],[],[],[],[]],Y:Array.from({length:10},()=>({t:[],on:true,st:0})),
  W:{Xmin:-10,Xmax:10,Xscl:1,Ymin:-10,Ymax:10,Yscl:1},
  M:{not:0,fix:-1,ang:0,con:0,grid:0,axes:0,diag:1,cls:0,un:0,dec:0},T:{start:0,step:1,ask:0,xs:[]},
- P:[0,1,2].map(()=>({on:0,type:0,x:['L₁'],y:['L₂'],f:['1']})),R:{},hist:[],last:[]});
+ P:[0,1,2].map(()=>({on:0,type:0,x:['L₁'],y:['L₂'],f:['1']})),R:{},hist:[],last:[],MX:[[[0]],[[0]],[[0]]],
+ Q:{inp:0,m0:0,s:1,l:['L₁'],f:['1'],xb:0,sx:1,n:1,alt:0,s1:1,s2:1,l1:['L₁'],l2:['L₂'],f1:['1'],f2:['1'],x1:0,x2:0,sx1:1,sx2:1,n1:1,n2:1,pool:0,p0:.5,x:0,pn:1,k1:0,k2:0,m1:1,m2:1,C:.95,df:1,ob:0,ex:1,eq:[]}});
 let S=fresh();
 let mod='',insMode=false,off=false,blink=true;
 const err=m=>{throw{ti:m}};
@@ -117,6 +118,9 @@ function ib(x,a,b){if(x<=0)return 0;if(x>=1)return 1;if(x>(a+1)/(a+b+2))return 1
  const f=Math.exp(lg(a+b)-lg(a)-lg(b)+a*Math.log(x)+b*Math.log(1-x));let c=1,d=1/(1-(a+b)*x/(a+1)),h=d;
  for(let m=1;m<2000;m++){let n=m*(b-m)*x/((a+2*m-1)*(a+2*m));d=1/(1+n*d);c=1+n/c;h*=d*c;n=-(a+m)*(a+b+m)*x/((a+2*m)*(a+2*m+1));d=1/(1+n*d);c=1+n/c;const q=d*c;h*=q;if(Math.abs(q-1)<1e-15)break}return f*h/a}
 const tcdf=(t,v)=>{const p=.5*ib(v/(v+t*t),v/2,.5);return t>0?1-p:p};
+const tup=(t,v)=>{const p=.5*ib(v/(v+t*t),v/2,.5);return t>0?p:1-p}; // P(T>t)
+const cup=(x,v)=>{const a=v/2,h=x/2;return h<=0?1:h<a+1?1-gp(a,h):Math.exp(-h+a*Math.log(h)-lg(a))*gqc(a,h)}; // P(chi2>x)
+const fcd=(x,a,b)=>x<=0?0:ib(a*x/(a*x+b),a/2,b/2),fup=(x,a,b)=>x<=0?1:ib(b/(b+a*x),b/2,a/2);
 const bis=(f,a,b)=>{for(let i=0;i<200;i++){const m=(a+b)/2;f(m)<0?a=m:b=m}return(a+b)/2};
 const sig=(x,d=12)=>+x.toPrecision(d);
 const isInt=n=>Number.isInteger(n);
@@ -182,6 +186,8 @@ const F={ // name: [fn, minArgs, maxArgs]
 'invT(':[(p,v)=>{need(p>0&&p<1&&v>0);return p==.5?0:bis(t=>tcdf(t,v)-p,-1e4,1e4)},2],
 'tpdf(':[(t,v)=>Math.exp(lg((v+1)/2)-lg(v/2))/Math.sqrt(v*Math.PI)*(1+t*t/v)**(-(v+1)/2),2],'tcdf(':[(a,b,v)=>{need(v>0);return a>0?tcdf(-a,v)-tcdf(-b,v):tcdf(b,v)-tcdf(a,v)},3],
 'χ²pdf(':[(x,v)=>x<0?0:Math.exp((v/2-1)*Math.log(x)-x/2-v/2*Math.LN2-lg(v/2)),2],'χ²cdf(':[(a,b,v)=>gp(v/2,b/2)-gp(v/2,a/2),3],
+'Fpdf(':[(x,a,b)=>{need(a>0&&b>0);return x<=0?0:Math.exp(a/2*Math.log(a/b)+(a/2-1)*Math.log(x)-(a+b)/2*Math.log(1+a*x/b)+lg((a+b)/2)-lg(a/2)-lg(b/2))},3],'Fcdf(':[(l,h,a,b)=>{need(a>0&&b>0);return l>1?fup(l,a,b)-fup(h,a,b):fcd(h,a,b)-fcd(l,a,b)},4],
+'invBinom(':[(q,n,p)=>{need(q>=0&&q<=1&&isInt(n)&&n>=0&&p>=0&&p<=1);let c=0;for(let k=0;k<n;k++){c+=bpd(n,p,k);if(c>=q-1e-13)return k}return n},3],
 'binompdf(':[(n,p,k)=>k===undefined?Array.from({length:n+1},(_,i)=>bpd(n,p,i)):m1(v=>bpd(n,p,v))(k),2,3],
 'binomcdf(':[(n,p,k)=>{const c=v=>{let s=0;for(let i=0;i<=v;i++)s+=bpd(n,p,i);return Math.min(1,s)};return k===undefined?Array.from({length:n+1},(_,i)=>c(i)):m1(c)(k)},2,3],
 'poissonpdf(':[(m,k)=>m1(v=>ppd(m,v))(k),2],'poissoncdf(':[(m,k)=>m1(v=>{let s=0;for(let i=0;i<=v;i++)s+=ppd(m,i);return s})(k),2],
@@ -194,7 +200,7 @@ const LZ={ // unevaluated first argument
 'Σ(':[(f,v,a,b)=>{let s=0;const e=b();need(e-a()<1e5);for(let i=a();i<=e;i++)s=add(s,withVar(v,i,f));return s},4],
 'seq(':[(f,v,a,b,st)=>{const r=[],A=a(),B=b(),d=st?st():1;need(d&&(B-A)/d>=0);for(let i=0;i<=(B-A)/d+1e-9;i++){need(i<999,'INVALID DIMENSION');r.push(withVar(v,A+i*d,f))}return r},4,5]};
 // ---------- parser: token array -> closure ----------
-const STAT={'n':'n','x̄':'mx','Σx':'sx1','Sx':'Sx','σx':'sgx','ȳ':'my','Sy':'Sy','σy':'sgy','minX':'min','Q₁':'q1','Med':'med','Q₃':'q3','maxX':'max','a':'a','b':'b','c':'c','d':'d','ₑ':'e','r':'r','r²':'r2','R²':'R2'};
+const STAT={'n':'n','x̄':'mx','Σx':'sx1','Sx':'Sx','σx':'sgx','ȳ':'my','Sy':'Sy','σy':'sgy','minX':'min','Q₁':'q1','Med':'med','Q₃':'q3','maxX':'max','a':'a','b':'b','c':'c','d':'d','ₑ':'e','r':'r','r²':'r2','R²':'R2','p':'p','z':'z','t':'t','χ²':'chi','df':'df','p̂':'ph','s':'s','lower':'lo','upper':'hi'};
 const WN=['Xmin','Xmax','Xscl','Ymin','Ymax','Yscl'];
 // MathPrint templates are stored flat: open token, fields split by ¦, then ⟧
 const CL={'⟦/':2,'⟦U':3,'⟦^':1,'⟦√':1,'⟦³√':1,'⟦ˣ√':2,'⟦abs':1,'⟦log':2,'⟦e^':1,'⟦10^':1,'⟦Σ':4,'⟦d':3,'⟦∫':4};
@@ -271,12 +277,13 @@ function regress(cmd,x,y,w){
  const L=[REG[cmd][0]];co.forEach((v,i)=>{R['abcde'[i]]=v;L.push('abcde'[i]+'='+fmt(v))});
  if(REG[cmd][1]==1){const r=Math.sign(c[1])*Math.sqrt(Math.max(0,r2));if(S.M.diag&&!Number.isNaN(r2)){L.push('r²='+fmt(r2),'r='+fmt(sig(r,11)))}R.r=r;R.r2=r2}else{if(S.M.diag&&!Number.isNaN(r2))L.push('R²='+fmt(r2));R.R2=r2}
  R.eq=eq;return[L,eq]}
-const CMD=k=>k in REG||['1-Var Stats ','2-Var Stats ','ClrList ','SortA(','SortD('].includes(k);
+const CMD=k=>k in REG||['1-Var Stats ','2-Var Stats ','ClrList ','SortA(','SortD(','ANOVA('].includes(k);
 const split=t=>{const r=[[]];let d=0;for(const k of t){if(k.endsWith('(')||k=='{')d++;if(k==')'||k=='}')d--;if(k==','&&d<=0)r.push([]);else r.at(-1).push(k)}return r};
 function runCmd(t){ // returns text result, or shows a result page
- const k=t[0],rest=t.slice(1),g=rest.length?split(rest[rest.length-1]==')'&&k.startsWith('Sort')?rest.slice(0,-1):rest):[];
+ const k=t[0],rest=t.slice(1),g=rest.length?split(rest[rest.length-1]==')'&&/^Sort|^ANOVA/.test(k)?rest.slice(0,-1):rest):[];
  const li=a=>{const i=LN.indexOf(a?.[0]);if(i<0||a.length>1)err('DATA TYPE');return i},ls=a=>{const v=evalT(a);return lst(v)};
  const fr=a=>a&&a.length&&a.join('')!='1'?ls(a):undefined;
+ if(k=='ANOVA('){const o=anova(g.map(ls));page(o.t,o.L);return'Done'}
  if(k=='ClrList '){g.forEach(a=>S.L[li(a)]=[]);return'Done'}
  if(k.startsWith('Sort')){const ix=g.map(li);need(ix.length,'ARGUMENT');const m=S.L[ix[0]],o=m.map((_,i)=>i).sort((a,b)=>(m[a]-m[b])*(k=='SortA('?1:-1));if(ix.some(i=>S.L[i].length!=m.length))err('DIMENSION MISMATCH');ix.map(i=>[i,o.map(j=>S.L[i][j])]).forEach(([i,v])=>S.L[i]=v);return'Done'}
  const R=S.R,f=v=>Number.isNaN(v)?'—':fmt(sig(v));
@@ -393,7 +400,7 @@ const home={ed:mkEd(),sel:-1,li:-1,
   this.log(t,r);this.ed=mkEd();this.li=-1;S.last=[t,...S.last].slice(0,20);save()},
  log(t,r){S.hist.push({e:t.join(''),r,t});S.hist=S.hist.slice(-40)}};
 // ---------- result page ----------
-function page(title,L){let top=0;const p={draw(){txt(0,0,title,{inv:1});L.slice(top,top+9).forEach((s,i)=>txt(1,i+1,s));if(top+9<L.length)txt(0,9,'↓');if(top)txt(0,1,'↑')},
+function page(title,L){let top=0;const p={title,L,draw(){txt(0,0,title,{inv:1});L.slice(top,top+9).forEach((s,i)=>txt(1,i+1,s));if(top+9<L.length)txt(0,9,'↓');if(top)txt(0,1,'↑')},
  ins(k){go(home);home.ins(k)},key(k){if(k=='down')top=Math.min(Math.max(0,L.length-9),top+1);else if(k=='up')top=Math.max(0,top-1);else go(home)}};scr=p}
 // ---------- menus ----------
 let back=home;
@@ -414,36 +421,111 @@ const MATHM=()=>[['MATH',[...it('►Frac','►Dec','³','³√(','ˣ√','fMin('
 const FUNM=()=>[['FUNC',it('abs(','Σ(','nDeriv(','fnInt(','logBASE(','ˣ√',' nPr ',' nCr ','!')]];
 const TESTM=()=>[['TEST',it('=','≠','>','≥','<','≤')],['LOGIC',it(' and ',' or ',' xor ','not(')]];
 const ANGM=()=>[['ANGLE',pickK('1°|3ʳ|5R►Pr(|6R►Pθ(|7P►Rx(|8P►Ry(')]];
-const DISM=()=>[['DISTR',pickK('1normalpdf(|2normalcdf(|3invNorm(|4invT(|5tpdf(|6tcdf(|7χ²pdf(|8χ²cdf(|Abinompdf(|Bbinomcdf(|Dpoissonpdf(|Epoissoncdf(|Fgeometpdf(|Ggeometcdf(')]];
+const DISM=()=>[['DISTR',pickK('1normalpdf(|2normalcdf(|3invNorm(|4invT(|5tpdf(|6tcdf(|7χ²pdf(|8χ²cdf(|9Fpdf(|0Fcdf(|Abinompdf(|Bbinomcdf(|CinvBinom(|Dpoissonpdf(|Epoissoncdf(|Fgeometpdf(|Ggeometcdf(')]];
 const LISM=()=>[['NAMES',it(...LN)],['OPS',pickK('1SortA(|2SortD(|3dim(|5seq(|6cumSum(|7ΔList(')],['MATH',it('min(','max(','mean(','median(','sum(','prod(','stdDev(','variance(')]];
 const YVM=()=>[['Y-VARS',it(...YN)]];
-const VARM=()=>[['VARS',[['1','Window…',()=>menu([['WINDOW',it(...WN)]])],['5','Statistics…',()=>menu([['XY',it('n','x̄','Σx','Sx','σx','ȳ','Sy','σy','minX','maxX')],['EQ',[...it('a','b','c','d'),['5','e','ₑ'],['6','r'],['7','r²'],['8','R²'],['9','RegEQ',()=>{scr=back;const q=S.R.eq;if(!q)err('UNDEFINED');if(!scr.ins)scr=home;if(scr.ed&&(scr==home||scr==yeq))paste(q);else q.forEach(k=>scr.ins(k))}]]],['PTS',it('Q₁','Med','Q₃')]])]]],['Y-VARS',[['1','Function…',()=>menu(YVM())]]]];
+const VARM=()=>[['VARS',[['1','Window…',()=>menu([['WINDOW',it(...WN)]])],['5','Statistics…',()=>menu([['XY',it('n','x̄','Σx','Sx','σx','ȳ','Sy','σy','minX','maxX')],['EQ',[...it('a','b','c','d'),['5','e','ₑ'],['6','r'],['7','r²'],['8','R²'],['9','RegEQ',()=>{scr=back;const q=S.R.eq;if(!q)err('UNDEFINED');if(!scr.ins)scr=home;if(scr.ed&&(scr==home||scr==yeq))paste(q);else q.forEach(k=>scr.ins(k))}]]],['TEST',[['1','p'],['2','z'],['3','t'],['4','χ²'],['6','df'],['7','p̂'],['0','s'],['H','lower'],['I','upper']]],['PTS',it('Q₁','Med','Q₃')]])]]],['Y-VARS',[['1','Function…',()=>menu(YVM())]]]];
 const wiz=(cmd)=>()=>{const one=cmd=='1-Var Stats ',reg=cmd in REG,f={x:['L₁'],y:['L₂'],f:[],r:[]},tk=(l,k)=>({l,ty:'tok',get:()=>f[k],set:t=>f[k]=t});
  scr=form(cmd.trim(),[tk(one?'List:':'Xlist:','x'),...(one?[]:[tk('Ylist:','y')]),tk('FreqList:','f'),...(reg?[tk('Store RegEQ:','r')]:[]),{l:'Calculate',ty:'act',run(){
   const t=[cmd,...f.x,...(one?[]:[',',...f.y]),...(f.f.length?[',',...f.f]:[]),...(f.r.length?[',',...f.r]:[])];scr=home;const r=runCmd(t);home.log(t,r);S.last=[t,...S.last].slice(0,20);save()}}])};
-const STATM=()=>[['EDIT',[['1','Edit…',()=>{go(lists)}],['2','SortA('],['3','SortD('],['4','ClrList ']]],['CALC',[['1','1-Var Stats'],['2','2-Var Stats'],['4','LinReg(ax+b)'],['5','QuadReg'],['6','CubicReg'],['7','QuartReg'],['8','LinReg(a+bx)'],['9','LnReg'],['0','ExpReg'],['A','PwrReg']].map(([k,l])=>[k,l,wiz(l+' ')])]];
-function catalog(){const s=new Set([...Object.keys(F),...Object.keys(LZ),'►Frac','►Dec','piecewise(','rand',' nPr ',' nCr ',' and ',' or ',' xor ',...Object.keys(REG),'1-Var Stats ','2-Var Stats ','ClrList ','SortA(','SortD(']);
+const STATM=()=>[['EDIT',[['1','Edit…',()=>{go(lists)}],['2','SortA('],['3','SortD('],['4','ClrList ']]],['CALC',[['1','1-Var Stats'],['2','2-Var Stats'],['4','LinReg(ax+b)'],['5','QuadReg'],['6','CubicReg'],['7','QuartReg'],['8','LinReg(a+bx)'],['9','LnReg'],['0','ExpReg'],['A','PwrReg']].map(([k,l])=>[k,l,wiz(l+' ')])],['TESTS',TESTS.map((t,i)=>[KS[i],t[0],t[1]?()=>{scr=testF(t)}:'ANOVA('])]];
+function catalog(){const s=new Set([...Object.keys(F),...Object.keys(LZ),'►Frac','►Dec','piecewise(','rand',' nPr ',' nCr ',' and ',' or ',' xor ',...Object.keys(REG),'1-Var Stats ','2-Var Stats ','ClrList ','SortA(','SortD(','ANOVA(']);
  const I=[...s].sort((a,b)=>a.trim().localeCompare(b.trim())).map(k=>[' ',k]);menu([['CATALOG',I]]);const m=scr;m.ins=k=>{const n=I.findIndex(i=>i[1].trim().toUpperCase().startsWith(k));if(n>=0){m.mv(n);m.top=Math.min(n,Math.max(0,I.length-9))}}}
 function showErr(m){const from=scr.menu?back:scr;scr={menu:1,isErr:1,draw(){txt(0,0,'ERROR: '+m,{inv:1});txt(0,2,'1:',{inv:this.s==0});txt(2,2,'Quit');txt(0,3,'2:',{inv:this.s==1});txt(2,3,'Goto');const h=HELP[m];if(h)h.match(/.{1,25}(\s|$)/g).forEach((l,i)=>txt(0,5+i,l.trim(),{c:'#444'}))},s:0,
  pick(){if(this.s){scr=from;return}if(from==home&&home.ed.t.length){home.log(home.ed.t.slice(),'Error');home.ed=mkEd()}scr=home},key(k){if(k=='up'||k=='down')this.s^=1;else if(k=='enter')this.pick();else if(k=='clear'){this.s=0;this.pick()}},ins(k){if(k=='1'||k=='2'){this.s=k-1;this.pick()}},tap(x,y){const r=Math.floor((y-Y0)/RH);if(r==2||r==3){this.s=r-2;this.pick()}}};back=from}
 const HELP={SYNTAX:'Check for a missing or extra symbol, or subtract used in place of negative (-).','DIVIDE BY 0':'The expression divides by zero.',DOMAIN:'An input is outside the values this function accepts.','NONREAL ANSWERS':'The result is not a real number.','DIMENSION MISMATCH':'The lists have different lengths.','INVALID DIMENSION':'The list is empty or the position does not exist.','WINDOW RANGE':'Min must be less than max.','NO SIGN CHANGE':'The graph does not cross zero between the bounds.',BOUND:'The left bound must be less than the right bound.',ARGUMENT:'The function has the wrong number of inputs.',UNDEFINED:'That item has no value yet.',STAT:'Check the lists. There may not be enough data.'};
+// ---------- hypothesis tests and intervals ----------
+const ALT=['≠','<','>'],pv=(up,x,a)=>a==0?2*up(Math.abs(x)):a==1?1-up(x):up(x);
+const pz=(z,a)=>a==1?upper(-z):pv(upper,z,a),pt_=(t,v,a)=>a==1?tup(-t,v):pv(x=>tup(x,v),t,a);
+const level=C=>{if(C>=1)C/=100;need(C>0&&C<1);return(1-C)/2},zcrit=C=>{const q=level(C);return bis(z=>q-upper(z),0,40)},tcrit=(C,v)=>{const q=level(C);let h=10;while(tup(h,v)>q)h*=10;return bis(t=>q-tup(t,v),0,h)};
+const lsT=t=>lst(evalT(t)),frT=t=>t.length&&t.join('')!='1'?lsT(t):undefined,cnt=n=>need(isInt(n)&&n>0);
+const samp=(q,a)=>{ // one sample, from a list or typed statistics
+ const[l,f,x,s,n]=a?['l'+a,'f'+a,'x'+a,'sx'+a,'n'+a]:['l','f','xb','sx','n'];
+ if(!q.inp){const o=one(lsT(q[l]),frT(q[f]));return{x:o.mean,s:o.sx,n:o.n}}cnt(q[n]);return{x:q[x],s:q[s],n:q[n]}};
+const N=v=>Number.isNaN(v)?'—':fmt(sig(v)),IV=(a,b)=>'('+fmt(a,7)+','+fmt(b,7)+')';
+const setR=o=>{for(const k of['p','z','t','chi','df','ph','s','lo','hi'])delete S.R[k];Object.assign(S.R,o)};
+const welch=(a,b,pool)=>{need(a.n>1&&b.n>1,'STAT');need(a.s>=0&&b.s>=0&&a.s+b.s>0);const u=a.s**2/a.n,w=b.s**2/b.n;if(pool){const df=a.n+b.n-2,sp=Math.sqrt(((a.n-1)*a.s**2+(b.n-1)*b.s**2)/df);return{df,sp,se:sp*Math.sqrt(1/a.n+1/b.n)}}return{df:(u+w)**2/(u*u/(a.n-1)+w*w/(b.n-1)),se:Math.sqrt(u+w)}};
+const two=(a,b,sx)=>['x̄₁='+N(a.x),'x̄₂='+N(b.x),...(sx?['Sx₁='+N(a.s),'Sx₂='+N(b.s)]:[])],ns=(a,b)=>['n₁='+N(a.n),'n₂='+N(b.n)];
+const prop=(x,n)=>{cnt(n);need(isInt(x)&&x>=0&&x<=n);return x/n};
+const linT=q=>{const x=lsT(q.l1),y=lsT(q.l2),w=frT(q.f),[,eq]=regress('LinReg(a+bx) ',x,y,w),W=w||x.map(()=>1),{a,b,r,r2}=S.R,n=W.reduce((p,v)=>p+v,0),xb=x.reduce((p,v,i)=>p+W[i]*v,0)/n;need(n>2,'STAT');
+ const sse=y.reduce((p,v,i)=>p+W[i]*(v-a-b*x[i])**2,0),sxx=x.reduce((p,v,i)=>p+W[i]*(v-xb)**2,0),s=Math.sqrt(sse/(n-2)),se=s/Math.sqrt(sxx);if(s<1e-11*Math.max(...y.map(Math.abs)))err('DIVIDE BY 0');
+ if(YN.includes(q.eq[0])){const Y=S.Y[YN.indexOf(q.eq[0])];Y.t=eq;Y.on=true}return{a,b,r,r2,df:n-2,s,se}};
+function anova(G){need(G.length>1,'ARGUMENT');const k=G.length,all=G.flat(),n=all.length,m=all.reduce((a,b)=>a+b)/n,mean=G.map(g=>g.reduce((a,b)=>a+b)/g.length);need(n>k,'STAT');
+ const sf=G.reduce((a,g,i)=>a+g.length*(mean[i]-m)**2,0),se=G.reduce((a,g,i)=>a+g.reduce((b,v)=>b+(v-mean[i])**2,0),0),d1=k-1,d2=n-k,F=div(sf/d1,se/d2),p=fup(F,d1,d2);setR({p,df:d2,s:Math.sqrt(se/d2)});
+ return{t:'One-way ANOVA',L:['F='+N(F),'p='+N(p),'Factor',' df='+d1,' SS='+N(sf),' MS='+N(sf/d1),'Error',' df='+d2,' SS='+N(se),' MS='+N(se/d2),'Sxp='+N(Math.sqrt(se/d2))]}}
+// field rows: [label, key, type]
+const nF=(l,k)=>({...nm(l,S.Q,k)}),tF=(l,k)=>({l,ty:'tok',get:()=>S.Q[k],set:t=>S.Q[k]=t}),cF=(l,o,k)=>ch(l,o,S.Q,k);
+const INP=()=>cF('Inpt:',['Data','Stats'],'inp'),aF=(l,z)=>cF(l,ALT.map(a=>a+z),'alt'),CL_=()=>nF('C-Level:','C');
+const oneF=(z)=>[INP(),...(z=='t'?[]:[nF('σ:','s')]),...(S.Q.inp?[nF('x̄:','xb'),...(z=='t'?[nF('Sx:','sx')]:[]),nF('n:','n')]:[tF('List:','l'),tF('Freq:','f')])];
+const twoF=z=>[INP(),...(z=='z'?[nF('σ₁:','s1'),nF('σ₂:','s2')]:[]),...(S.Q.inp?[nF('x̄₁:','x1'),...(z!='z'?[nF('Sx₁:','sx1')]:[]),nF('n₁:','n1'),nF('x̄₂:','x2'),...(z!='z'?[nF('Sx₂:','sx2')]:[]),nF('n₂:','n2')].filter(f=>z!='F'||!/^x̄/.test(f.l)):[tF('List1:','l1'),tF('List2:','l2'),tF('Freq1:','f1'),tF('Freq2:','f2')])];
+const POOL=()=>cF('Pooled:',['No','Yes'],'pool'),MXO=['[A]','[B]','[C]'];
+const p1F=()=>[nF('x:','x'),nF('n:','pn')],p2F=()=>[nF('x₁:','k1'),nF('n₁:','m1'),nF('x₂:','k2'),nF('n₂:','m2')];
+// name, fields, compute -> {L: lines, c: curve for Draw}
+const TESTS=[
+['Z-Test',()=>{const f=oneF('z');return[f[0],nF('μ₀:','m0'),...f.slice(1),aF('μ:','μ₀')]},q=>{const a=samp(q);need(q.s>0);const z=(a.x-q.m0)/(q.s/Math.sqrt(a.n)),p=pz(z,q.alt);setR({z,p});return{L:['μ'+ALT[q.alt]+fmt(q.m0),'z='+N(z),'p='+N(p),'x̄='+N(a.x),...(q.inp?[]:['Sx='+N(a.s)]),'n='+N(a.n)],c:{k:'z',v:z,p}}}],
+['T-Test',()=>{const f=oneF('t');return[f[0],nF('μ₀:','m0'),...f.slice(1),aF('μ:','μ₀')]},q=>{const a=samp(q);need(a.n>1,'STAT');need(a.s>0);const t=(a.x-q.m0)/(a.s/Math.sqrt(a.n)),df=a.n-1,p=pt_(t,df,q.alt);setR({t,p,df});return{L:['μ'+ALT[q.alt]+fmt(q.m0),'t='+N(t),'p='+N(p),'x̄='+N(a.x),'Sx='+N(a.s),'n='+N(a.n)],c:{k:'t',v:t,p,a:df}}}],
+['2-SampZTest',()=>[...twoF('z'),aF('μ₁:','μ₂')],q=>{const a=samp(q,1),b=samp(q,2);need(q.s1>0&&q.s2>0);const z=(a.x-b.x)/Math.sqrt(q.s1**2/a.n+q.s2**2/b.n),p=pz(z,q.alt);setR({z,p});return{L:['μ₁'+ALT[q.alt]+'μ₂','z='+N(z),'p='+N(p),...two(a,b,!q.inp),...ns(a,b)],c:{k:'z',v:z,p}}}],
+['2-SampTTest',()=>[...twoF('t'),aF('μ₁:','μ₂'),POOL()],q=>{const a=samp(q,1),b=samp(q,2),w=welch(a,b,q.pool),t=(a.x-b.x)/w.se,p=pt_(t,w.df,q.alt);setR({t,p,df:w.df});return{L:['μ₁'+ALT[q.alt]+'μ₂','t='+N(t),'p='+N(p),'df='+N(w.df),...two(a,b,1),...(w.sp?['Sxp='+N(w.sp)]:[]),...ns(a,b)],c:{k:'t',v:t,p,a:w.df}}}],
+['1-PropZTest',()=>[nF('p₀:','p0'),...p1F(),aF('prop:','p₀')],q=>{const h=prop(q.x,q.pn);need(q.p0>0&&q.p0<1);const z=(h-q.p0)/Math.sqrt(q.p0*(1-q.p0)/q.pn),p=pz(z,q.alt);setR({z,p,ph:h});return{L:['prop'+ALT[q.alt]+fmt(q.p0),'z='+N(z),'p='+N(p),'p̂='+N(h),'n='+N(q.pn)],c:{k:'z',v:z,p}}}],
+['2-PropZTest',()=>[...p2F(),aF('p₁:','p₂')],q=>{const a=prop(q.k1,q.m1),b=prop(q.k2,q.m2),h=(q.k1+q.k2)/(q.m1+q.m2);need(h>0&&h<1);const z=(a-b)/Math.sqrt(h*(1-h)*(1/q.m1+1/q.m2)),p=pz(z,q.alt);setR({z,p,ph:h});return{L:['p₁'+ALT[q.alt]+'p₂','z='+N(z),'p='+N(p),'p̂₁='+N(a),'p̂₂='+N(b),'p̂='+N(h),'n₁='+N(q.m1),'n₂='+N(q.m2)],c:{k:'z',v:z,p}}}],
+['ZInterval',()=>[...oneF('z'),CL_()],q=>{const a=samp(q);need(q.s>0);const e=zcrit(q.C)*q.s/Math.sqrt(a.n);setR({lo:a.x-e,hi:a.x+e});return{L:[IV(a.x-e,a.x+e),'x̄='+N(a.x),...(q.inp?[]:['Sx='+N(a.s)]),'n='+N(a.n)]}}],
+['TInterval',()=>[...oneF('t'),CL_()],q=>{const a=samp(q);need(a.n>1,'STAT');need(a.s>0);const df=a.n-1,e=tcrit(q.C,df)*a.s/Math.sqrt(a.n);setR({lo:a.x-e,hi:a.x+e,df});return{L:[IV(a.x-e,a.x+e),'x̄='+N(a.x),'Sx='+N(a.s),'n='+N(a.n)]}}],
+['2-SampZInt',()=>[...twoF('z'),CL_()],q=>{const a=samp(q,1),b=samp(q,2);need(q.s1>0&&q.s2>0);const d=a.x-b.x,e=zcrit(q.C)*Math.sqrt(q.s1**2/a.n+q.s2**2/b.n);setR({lo:d-e,hi:d+e});return{L:[IV(d-e,d+e),...two(a,b,!q.inp),...ns(a,b)]}}],
+['2-SampTInt',()=>[...twoF('t'),CL_(),POOL()],q=>{const a=samp(q,1),b=samp(q,2),w=welch(a,b,q.pool),d=a.x-b.x,e=tcrit(q.C,w.df)*w.se;setR({lo:d-e,hi:d+e,df:w.df});return{L:[IV(d-e,d+e),'df='+N(w.df),...two(a,b,1),...(w.sp?['Sxp='+N(w.sp)]:[]),...ns(a,b)]}}],
+['1-PropZInt',()=>[...p1F(),CL_()],q=>{const h=prop(q.x,q.pn),e=zcrit(q.C)*Math.sqrt(h*(1-h)/q.pn);setR({lo:h-e,hi:h+e,ph:h});return{L:[IV(h-e,h+e),'p̂='+N(h),'n='+N(q.pn)]}}],
+['2-PropZInt',()=>[...p2F(),CL_()],q=>{const a=prop(q.k1,q.m1),b=prop(q.k2,q.m2),d=a-b,e=zcrit(q.C)*Math.sqrt(a*(1-a)/q.m1+b*(1-b)/q.m2);setR({lo:d-e,hi:d+e});return{L:[IV(d-e,d+e),'p̂₁='+N(a),'p̂₂='+N(b),'n₁='+N(q.m1),'n₂='+N(q.m2)]}}],
+['χ²-Test',()=>[cF('Observed:',MXO,'ob'),cF('Expected:',MXO,'ex')],q=>{const O=S.MX[q.ob],R=O.length,K=O[0].length;need(R>1&&K>1,'INVALID DIMENSION');need(q.ob!=q.ex,'ARGUMENT');need(O.flat().every(v=>v>=0));const rs=O.map(r=>r.reduce((a,b)=>a+b)),cs=O[0].map((_,j)=>O.reduce((a,r)=>a+r[j],0)),T=rs.reduce((a,b)=>a+b);need(rs.every(v=>v>0)&&cs.every(v=>v>0));
+ const E=rs.map(r=>cs.map(c=>r*c/T)),x=O.reduce((a,r,i)=>a+r.reduce((b,v,j)=>b+(v-E[i][j])**2/E[i][j],0),0),df=(R-1)*(K-1),p=cup(x,df);S.MX[q.ex]=E;setR({chi:x,p,df});return{L:['χ²='+N(x),'p='+N(p),'df='+df,'','Expected counts are in '+MXO[q.ex]],c:{k:'c',v:x,p,a:df}}}],
+['χ²GOF-Test',()=>[tF('Observed:','l1'),tF('Expected:','l2'),nF('df:','df')],q=>{const O=lsT(q.l1),E=lsT(q.l2);if(O.length!=E.length)err('DIMENSION MISMATCH');need(E.every(v=>v>0)&&isInt(q.df)&&q.df>0);const C=O.map((o,i)=>(o-E[i])**2/E[i]),x=C.reduce((a,b)=>a+b),p=cup(x,q.df);setR({chi:x,p,df:q.df});return{L:['χ²='+N(x),'p='+N(p),'df='+q.df,'CNTRB:',...C.map(v=>' '+N(v))],c:{k:'c',v:x,p,a:q.df}}}],
+['2-SampFTest',()=>[...twoF('F'),aF('σ₁:','σ₂')],q=>{const a=samp(q,1),b=samp(q,2);need(a.n>1&&b.n>1,'STAT');need(a.s>0&&b.s>0);const F=a.s**2/b.s**2,u=a.n-1,v=b.n-1,p=q.alt==0?Math.min(1,2*Math.min(fcd(F,u,v),fup(F,u,v))):q.alt==1?fcd(F,u,v):fup(F,u,v);setR({p});return{L:['σ₁'+ALT[q.alt]+'σ₂','F='+N(F),'p='+N(p),'Sx₁='+N(a.s),'Sx₂='+N(b.s),...(q.inp?[]:two(a,b)),...ns(a,b)],c:{k:'F',v:F,p,a:u,b:v}}}],
+['LinRegTTest',()=>[tF('Xlist:','l1'),tF('Ylist:','l2'),tF('Freq:','f'),cF('β & ρ:',['≠0','<0','>0'],'alt'),tF('RegEQ:','eq')],q=>{const o=linT(q),t=o.b/o.se,p=pt_(t,o.df,q.alt),A=ALT[q.alt]+'0';setR({t,p,df:o.df,s:o.s});return{L:['y=a+bx','β'+A+' and ρ'+A,'t='+N(t),'p='+N(p),'df='+N(o.df),'a='+N(o.a),'b='+N(o.b),'s='+N(o.s),'r²='+N(o.r2),'r='+N(o.r)],c:{k:'t',v:t,p,a:o.df}}}],
+['LinRegTInt',()=>[tF('Xlist:','l1'),tF('Ylist:','l2'),tF('Freq:','f'),CL_(),tF('RegEQ:','eq')],q=>{const o=linT(q),e=tcrit(q.C,o.df)*o.se;setR({lo:o.b-e,hi:o.b+e,df:o.df,s:o.s});return{L:['y=a+bx',IV(o.b-e,o.b+e),'b='+N(o.b),'df='+N(o.df),'s='+N(o.s),'a='+N(o.a),'r²='+N(o.r2),'r='+N(o.r)]}}],
+['ANOVA(']];
+const DRAWN=t=>!/Int/.test(t[0]);
+function testF(t){const rows=()=>[...t[1](),{l:'',ty:'go',o:DRAWN(t)?['Calculate','Draw']:['Calculate'],run(j){f.leave();const o=t[2](S.Q);save();j?curve(t[0],o.c,/^χ/.test(t[0])?2:S.Q.alt):page(t[0],o.L)}}];
+ const f=form(t[0],rows(),{changed(){const r=rows();f.rows.splice(0,f.rows.length,...r)}});return f}
+function curve(title,q,alt){const pdf={z:x=>Math.exp(-x*x/2)/Math.sqrt(2*Math.PI),t:x=>F['tpdf('][0](x,q.a),c:x=>x<=0?(q.a==2?.5:0):F['χ²pdf('][0](x,q.a),F:x=>F['Fpdf('][0](x,q.a,q.b)}[q.k],sym=q.k=='z'||q.k=='t',v=q.v;
+ const up=q.k=='c'?x=>cup(x,q.a):x=>fup(x,q.a,q.b);let hi=1;if(sym)hi=Math.max(4,Math.min(7,Math.abs(v)*1.15));else{while(up(hi)>(q.k=='F'?.012:.002)&&hi<1e4)hi*=1.15;hi=Math.max(hi,Math.min(v*1.15,hi*1.6))}const lo=sym?-hi:0;
+ let A,B;if(sym){A=alt==1?v:alt==0?-Math.abs(v):-1/0;B=alt==2?v:alt==0?Math.abs(v):1/0}else if(alt==0&&q.p<1){A=v<1&&fcd(v,q.a,q.b)<.5?v:bis(x=>fcd(x,q.a,q.b)-q.p/2,0,v);B=A==v?bis(x=>q.p/2-up(x),v,1e4):v}else{A=alt==1?v:-1/0;B=alt==1?1/0:v}
+ let mx=0;for(let i=2;i<=316;i++){const y=pdf(lo+(hi-lo)*i/320);if(isFinite(y))mx=Math.max(mx,y)}mx=Math.min(mx,sym?1:Math.max(pdf(hi*.05),pdf(hi*.15),pdf(hi*.3))*1.6);
+ const X=x=>(x-lo)/(hi-lo)*320,Y=y=>180-Math.min(1.08,y/mx)*120;
+ const nx=k=>{scr=home;if(k)home.ins(k)};scr={curve:q,draw(){c.fillStyle='#0033cc55';for(let i=0;i<640;i++){const x=lo+(hi-lo)*(i+.5)/640;if(x<=A||x>=B||q.p>=1){const y=Y(pdf(x));c.fillRect(i/2,y,.55,180-y)}}
+  c.strokeStyle='#0033cc';c.lineWidth=2.4;c.beginPath();for(let i=1;i<640;i++){const y=pdf(lo+(hi-lo)*i/640);if(isFinite(y))c.lineTo(i/2,Y(y))}c.stroke();c.strokeStyle='#222';c.lineWidth=1.2;line(0,180,320,180);if(sym)line(160,176,160,184);
+  if(v>=lo&&v<=hi){c.strokeStyle='#e00000';c.lineWidth=2;line(X(v),180,X(v),Math.min(166,Y(pdf(v))))}
+  txt(0,0,title,{inv:1});txt(0,8,({z:'z',t:'t',c:'χ²',F:'F'})[q.k]+'='+fmt(sig(v),6));txt(14,8,'p='+fmt(sig(q.p),5));const df=q.k=='z'?'':'df='+fmt(sig(q.a),5)+(q.k=='F'?','+q.b:'');txt(0,9,df)},key(){nx()},ins(k){nx(k)}}}
+// ---------- matrices (entry only, for the chi-square test) ----------
+function matF(i){const M=()=>S.MX[i],m={r:-1,c:0,tr:0,tc:0,ed:null,leave(){if(this.ed?.t.length)this.put();this.ed=null},
+ put(){const v=num(this.ed.t);if(this.r<0){need(isInt(v)&&v>=1&&v<=99,'INVALID DIMENSION');const o=M(),R=this.c?o.length:v,K=this.c?v:o[0].length;S.MX[i]=Array.from({length:R},(_,a)=>Array.from({length:K},(_,b)=>o[a]?.[b]??0))}else M()[this.r][this.c]=v;this.ed=null;save()},
+ fix(){const o=M();if(this.r<0){this.r=-1;this.c=Math.max(0,Math.min(1,this.c));this.tr=this.tc=0;return}this.r=Math.min(o.length-1,this.r);this.c=Math.max(0,Math.min(o[0].length-1,this.c));this.tr=Math.min(Math.max(this.tr,this.r-7),this.r);this.tc=Math.min(Math.max(this.tc,this.c-3),this.c)},
+ draw(){const o=M();let x=txt(0,0,'MATRIX'+MXO[i]+' ');const a=String(o.length),b=String(o[0].length);x+=txt(x,0,a,{inv:this.r<0&&!this.c});x+=txt(x,0,' × ');txt(x,0,b,{inv:this.r<0&&this.c==1});
+  for(let p=0;p<8;p++)for(let q=0;q<4;q++){const v=o[this.tr+p]?.[this.tc+q];if(v===undefined)continue;const on=this.r==this.tr+p&&this.c==this.tc+q;txt(q*6.5,p+1,fmtW(v,6).padEnd(on?6:0),{inv:on})}
+  const n=txt(0,9,this.r<0?(this.c?'Columns=':'Rows='):`${this.r+1},${this.c+1}=`);if(this.ed)drawEd(this.ed,9,n,1);else txt(n,9,this.r<0?(this.c?b:a):fmt(o[this.r][this.c]))},
+ ins(k){if(!this.ed)this.ed=mkEd();edIns(this.ed,k)},
+ key(k){if(this.ed&&/left|right|del|ins|home|end/.test(k)&&this.ed.t.length){edKey(this.ed,k);return}
+  if(k=='enter'){if(this.ed?.t.length)this.put();this.ed=null;const o=M();if(this.r<0){if(this.c)this.r=0,this.c=0;else this.c=1}else if(this.c<o[0].length-1)this.c++;else if(this.r<o.length-1){this.r++;this.c=0}this.fix();return}
+  if(k=='clear'){if(this.ed)this.ed=null;else this.ed=mkEd();return}if(this.ed?.t.length)this.put();this.ed=null;if(k=='up')this.r--;if(k=='down')this.r++;if(k=='left')this.c--;if(k=='right')this.c++;this.fix()},
+ tap(x,y){this.leave();const p=Math.floor((y-Y0)/RH)-1,q=(x-X0)/CW;if(p>7)return;if(p<0){this.r=-1;this.c=q>13?1:0}else{if(!M()[this.tr+p])return;this.r=this.tr+p;this.c=this.tc+Math.floor(q/6.5)}this.fix()}};return m}
+const MATM=()=>{const no=none('MATRIX','Matrix math is not here.'),I=f=>MXO.map((n,i)=>[KS[i],n+' '+S.MX[i].length+'×'+S.MX[i][0].length,f(i)]);return[['NAMES',I(()=>no)],['MATH',[['1','det(',no]]],['EDIT',I(i=>()=>{scr=matF(i)})]]};
 // ---------- forms (mode, window, plots, wizards) ----------
-function form(title,rows,extra={}){const f={i:0,h:0,ed:null,touched:false,rows,r0:title?1:0,
- load(){const r=rows[this.i];insMode=false;this.touched=false;this.ed=null;if(r.ty=='num')this.ed=mkEd(toks(r.get())),this.ed.c=0;if(r.ty=='tok')this.ed=mkEd(r.get());if(r.ty=='ch')this.h=0},
+function form(title,rows,extra={}){const f={i:0,h:0,top:0,ed:null,touched:false,rows,r0:title?1:0,
+ load(){const r=rows[this.i];insMode=false;this.touched=false;this.ed=null;if(r.ty=='num')this.ed=mkEd(toks(r.get())),this.ed.c=0;if(r.ty=='tok')this.ed=mkEd(r.get());if(r.ty=='ch'||r.ty=='go')this.h=0},
  leave(){const r=rows[this.i];if(!this.ed||!this.touched)return;if(r.ty=='num'){if(this.ed.t.length)r.set(num(this.ed.t))}else r.set(this.ed.t.slice());this.touched=false;extra.changed?.()},
  mv(d){this.leave();this.i=Math.min(rows.length-1,Math.max(0,this.i+d));this.load()},
- draw(){if(title)txt(0,0,title,{inv:1});rows.forEach((r,i)=>{const y=i+this.r0,foc=i==this.i;let x=txt(0,y,r.l,{inv:r.ty=='act'&&foc});
+ draw(){const vis=10-this.r0;this.top=Math.max(0,Math.min(Math.max(this.top,this.i-vis+1),this.i,rows.length-vis));if(this.i>=rows.length-2)this.top=Math.max(0,rows.length-vis);if(title)txt(0,0,title,{inv:1});if(this.top)txt(COLS-1,this.r0,'↑');if(this.top+vis<rows.length)txt(COLS-1,9,'↓');rows.forEach((r,i)=>{if(i<this.top||i>=this.top+vis)return;const y=i-this.top+this.r0,foc=i==this.i;let x=txt(0,y,r.l,{inv:r.ty=='act'&&foc});
    if(r.ty=='num'||r.ty=='tok'){if(foc)drawEd(this.ed,y,x,1);else drawEd({t:r.ty=='num'?toks(r.get()):r.get(),c:0},y,x,0)}
+   if(r.ty=='go'){let q=0;r.o.forEach((o,j)=>{txt(q,y,o,{inv:foc&&j==this.h});q+=o.length+2})}
    if(r.ty=='sp'){txt(x+1,y,'◀ '+r.o[r.get()]+' ▶',{c:r.col?.()||'#111',bg:foc?'#d9ecff':0})}
    if(r.ty=='ch'){if(x)x++;r.o.forEach((o,j)=>{const on=r.get()==j,cur=foc&&j==this.h;txt(x,y,o,{inv:on,bg:on?0:cur&&blink?'#9fd2ff':0});if(cur){c.strokeStyle='#1c7fd6';c.lineWidth=2;c.strokeRect(X0+x*CW-1,Y0+y*RH+1,o.length*CW+2,RH-2)}x+=o.length+(r.g??1)})}})},
  key(k){const r=rows[this.i];if(k=='up')return this.mv(-1);if(k=='down')return this.mv(1);
+  if(r.ty=='go'){if(k=='left')this.h=0;if(k=='right')this.h=r.o.length-1;if(k=='enter')r.run(this.h);if(k=='clear')go(home);return}
   if(r.ty=='sp'){const n=r.o.length;if(k=='left')r.set((r.get()+n-1)%n);if(k=='right')r.set((r.get()+1)%n);if(k=='enter')this.mv(1);if(k=='clear')go(home);save();return}
   if(r.ty=='ch'){if(k=='left')this.h=Math.max(0,this.h-1);if(k=='right')this.h=Math.min(r.o.length-1,this.h+1);if(k=='enter'){r.set(this.h);extra.changed?.();save()}if(k=='clear')go(home);return}
   if(r.ty=='act'){if(k=='enter')r.run();if(k=='clear')go(home);return}
   if(k=='enter')return this.mv(1);if(edKey(this.ed,k)){if(/clear|del/.test(k))this.touched=true;else this.moved=true}},
  ins(k){const r=rows[this.i];if(!this.ed){if(r.ty=='act')return;return}if(!this.touched&&this.ed.c==0&&!insMode)this.ed=mkEd();this.touched=true;edIns(this.ed,k)},
- tap(x,y){const i=Math.floor((y-Y0)/RH)-this.r0,r=rows[i];if(!r)return;if(i!=this.i){this.leave();this.i=i;this.load()}
+ tap(x,y){const i=Math.floor((y-Y0)/RH)-this.r0+this.top,r=rows[i];if(!r||y<Y0+this.r0*RH)return;if(i!=this.i){this.leave();this.i=i;this.load()}
   if(r.ty=='sp'){this.key((x-X0)/CW<r.l.length+3?'left':'right');return}
+  if(r.ty=='go'){const q=(x-X0)/CW;if(q<r.o[0].length+1)r.run(0);else if(r.o[1]&&q<r.o[0].length+r.o[1].length+3)r.run(1);return}
   if(r.ty=='act')r.run();if(r.ty=='ch'){let p=r.l?r.l.length+1:0;r.o.forEach((o,j)=>{const a=X0+p*CW;if(x>=a-4&&x<a+o.length*CW+4){this.h=j;r.set(j);extra.changed?.();save()}p+=o.length+(r.g??1)})}}};
  f.load();return f}
 const ch=(l,o,obj,k,g)=>({l,ty:'ch',o,g,get:()=>k=='fix'?obj[k]+1:obj[k],set:v=>obj[k]=k=='fix'?v-1:v});
@@ -603,7 +685,7 @@ const GL={yeq:()=>go(yeq),window:()=>go(winF()),zoom:()=>menu(ZOOMM()),trace:()=
  plots:()=>menu(PLM()),tblset:()=>go(tblF()),format:()=>go(fmtF()),calc:()=>menu(CALCM()),table:()=>go(table),mode:()=>go(modeF()),quit:()=>{go(home);home.sel=-1},stat:()=>menu(STATM()),list:()=>menu(LISM()),
  math:()=>menu(MATHM()),test:()=>menu(TESTM()),angle:()=>menu(ANGM()),vars:()=>menu(VARM()),yvars:()=>menu(YVM()),fr:()=>menu([FRACM]),fn:()=>menu(FUNM()),distr:()=>menu(DISM()),catalog,
  mem:()=>menu([['MEMORY',[['4','ClrAllLists',()=>{S.L=S.L.map(()=>[]);home.log(['ClrAllLists'],'Done');scr=home}],['7','Reset all…',()=>menu([['RESET ALL?',[['1','No',()=>{scr=home}],['2','Yes, erase everything',()=>{S=fresh();home.ed=mkEd();home.sel=-1;yeq.i=0;scr=home;save()}]]]])]]]]),
- apps:none('APPS'),prgm:()=>menu([['PRGM',[['1','TI-Basic',none('TI-BASIC')],['2','Python App',none('PYTHON','Python is not included.')]]]]),draw:none('DRAW'),matrix:none('MATRIX'),imag:none('COMPLEX NUMBERS'),seqv:none('SEQUENCES'),rcl:none('RCL'),
+ apps:none('APPS'),prgm:()=>menu([['PRGM',[['1','TI-Basic',none('TI-BASIC')],['2','Python App',none('PYTHON','Python is not included.')]]]]),draw:none('DRAW'),matrix:()=>menu(MATM()),imag:none('COMPLEX NUMBERS'),seqv:none('SEQUENCES'),rcl:none('RCL'),
  off:()=>{scr.leave?.();scr=home;off=true},on:()=>{off=false}};
 // ---------- keypad: id, label, main, 2nd label, 2nd action, alpha label, alpha action, class ----------
 const K=[['yeq','y=','yeq','stat plot','plots','f1','fr','g'],['window','window','window','tblset','tblset','f2','fn','g'],['zoom','zoom','zoom','format','format','f3','matrix','g'],['trace','trace','trace','calc','calc','f4','yvars','g'],['graph','graph','graph','table','table','f5','graph','g'],
@@ -667,8 +749,8 @@ addEventListener('resize',layout);
 // ---------- save ----------
 const KEY='calc84.v1',pack=()=>({S,UI,ed:home.ed.t});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(pack()))}catch{}try{window.claude?.hot?.snapshot(pack)}catch{}}
-function start(d){try{if(!d||!d.S)d=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}if(d&&d.S){S=Object.assign(fresh(),d.S);S.M={...fresh().M,...S.M};Object.assign(UI,d.UI||{});home.ed=mkEd(d.ed||[])}layout();setInterval(()=>{if(document.hidden||off)return;blink=!blink;if(scr!=graph||graph.ed)draw()},530)}
-scr=home;window.calc={press,get S(){return S},get screen(){return scr},home,graph,page};
+function start(d){try{if(!d||!d.S)d=JSON.parse(localStorage.getItem(KEY)||'null')}catch{}if(d&&d.S){S=Object.assign(fresh(),d.S);S.M={...fresh().M,...S.M};S.Q={...fresh().Q,...S.Q};Object.assign(UI,d.UI||{});home.ed=mkEd(d.ed||[])}layout();setInterval(()=>{if(document.hidden||off)return;blink=!blink;if(scr!=graph||graph.ed)draw()},530)}
+scr=home;window.calc={press,TESTS,get S(){return S},get screen(){return scr},home,graph,page};
 layout();
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data);
 }
